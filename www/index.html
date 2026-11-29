@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Часы-расписание</title>
+<style>
+:root{--bg:#eef1ef;--fg:#16221f;--mut:#5d6b67;--card:#fff;--line:#d5dcd9;--face:#fbfbf9;--frame:#1d3a34;--tick:#16221f;--hand:#16221f;--sec:#d6362b;--acc:#1d3a34;--accfg:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101715;--fg:#e8efec;--mut:#98a8a3;--card:#18221f;--line:#2b3834;--face:#e9ece8;--frame:#2c4a43;--acc:#6fc2a8;--accfg:#0d1512;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101715;--fg:#e8efec;--mut:#98a8a3;--card:#18221f;--line:#2b3834;--face:#e9ece8;--frame:#2c4a43;--acc:#6fc2a8;--accfg:#0d1512;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:520px;margin-inline:auto;padding:12px 14px 90px}
+button{font:inherit;color:inherit;cursor:pointer}
+.row{display:flex;gap:6px}
+.days{justify-content:space-between;margin:4px 0 10px}
+.chip{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 0;text-align:center;font-weight:600;min-width:0}
+.chip.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.chip.today:not(.on){border-color:var(--acc)}
+.dial{width:min(100%,380px);margin:0 auto;display:block}
+.half{margin:8px auto 4px;width:max-content;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.half button{border:0;background:none;padding:7px 18px}
+.half button.on{background:var(--acc);color:var(--accfg)}
+.status{text-align:center;color:var(--mut);margin:8px 0 14px;min-height:1.4em}
+.status b{color:var(--fg)}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.item .t{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;flex:none}
+.item .n{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--mut);text-align:center;padding:18px 0}
+.fab{position:fixed;right:max(16px,calc(50% - 244px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:var(--accfg);font-size:30px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top h1{font-size:20px;margin:0}
+.link{border:0;background:none;color:var(--acc);padding:6px 0;font-size:14px}
+.banner{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));background:var(--sec);color:#fff;border-radius:12px;padding:14px;font-weight:600;z-index:20;display:none;max-width:500px;margin-inline:auto}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.open{display:flex}
+.panel{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:92%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:18px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input[type=text],input[type=time],select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:34px;height:34px;border-radius:50%;border:3px solid transparent}
+.sw button.on{border-color:var(--fg)}
+.err{color:var(--sec);font-size:14px;min-height:1.2em;margin-top:8px}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btns button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.btns .pri{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+.btns .del{color:var(--sec)}
+</style>
+</head>
+<body>
+<div class="banner" id="banner"></div>
+<div class="top"><h1 id="h1">Часы-расписание</h1><button class="link" id="gear" style="font-size:24px">⚙</button></div>
+<button class="link" id="notif" hidden>Разрешить уведомления</button>
+<div class="row days" id="days"></div>
+<svg class="dial" id="dial" viewBox="0 0 300 300" role="img" aria-label="Циферблат с расписанием"></svg>
+<div class="half" id="half"><button data-h="0">00–12</button><button data-h="1">12–24</button></div>
+<div class="status" id="status"></div>
+<div id="list"></div>
+<button class="fab" id="add" aria-label="Добавить дело">+</button>
+
+<div class="sheet" id="sheet"><div class="panel">
+<h2 id="sh-title">Новое дело</h2>
+<label for="f-title">Название</label><input type="text" id="f-title" maxlength="40" placeholder="Например, тренировка">
+<div class="row"><div style="flex:1"><label for="f-start">Начало</label><input type="time" id="f-start" value="09:00"></div>
+<div style="flex:1"><label for="f-end">Конец</label><input type="time" id="f-end" value="10:00"></div></div>
+<label>Дни</label><div class="row" id="f-days"></div>
+<label>Цвет</label><div class="sw" id="f-colors"></div>
+<label for="f-rem">Напомнить</label>
+<select id="f-rem"><option value="0">В момент начала</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="15">За 15 минут</option><option value="30">За 30 минут</option><option value="-1">Не напоминать</option></select>
+<div class="err" id="f-err"></div>
+<div class="btns"><button id="f-del" class="del" hidden>Удалить</button><button id="f-cancel">Отмена</button><button id="f-save" class="pri">Сохранить</button></div>
+</div></div>
+
+<div class="sheet" id="s-sheet"><div class="panel">
+<h2 id="s-title">Настройки</h2>
+<label id="s-lang-l" for="s-lang">Язык</label><select id="s-lang"></select>
+<label id="s-theme-l" for="s-theme">Тема</label><select id="s-theme"><option value="auto"></option><option value="light"></option><option value="dark"></option></select>
+<div class="btns"><button id="s-done" class="pri">Готово</button></div>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let DN=[];
+const KEYS='title notif addA dialA name ph start end days color remind r0 r5 r10 r15 r30 rn del cancel save newE editE errT errTime errD now next none empty remIn remNow set lang theme tAuto tLight tDark done'.split(' ');
+const L={
+ru:{dn:'Пн,Вт,Ср,Чт,Пт,Сб,Вс',dt:'Подъём и зарядка|Работа|Обед|Спорт',n:'Русский',s:`Часы-расписание|Разрешить уведомления|Добавить дело|Циферблат с расписанием|Название|Например, тренировка|Начало|Конец|Дни|Цвет|Напомнить|В момент начала|За 5 минут|За 10 минут|За 15 минут|За 30 минут|Не напоминать|Удалить|Отмена|Сохранить|Новое дело|Изменить дело|Введите название.|Конец должен быть позже начала в пределах одних суток.|Выберите хотя бы один день.|Сейчас: {0}, до {1}|Дальше: {0} в {1}|На сегодня дел больше нет|На этот день ничего нет. Нажмите «+», чтобы добавить дело.|Через {0} мин: {1} ({2})|Сейчас: {0}|Настройки|Язык|Тема|Авто|Светлая|Тёмная|Готово`},
+uz:{dn:'Du,Se,Ch,Pa,Ju,Sh,Ya',dt:'Uyqudan turish va mashq|Ish|Tushlik|Sport',n:'Oʻzbekcha',s:`Soat-jadval|Bildirishnomalarga ruxsat berish|Vazifa qoʻshish|Jadvalli siferblat|Nomi|Masalan, mashq|Boshlanishi|Tugashi|Kunlar|Rang|Eslatish|Boshlanish vaqtida|5 daqiqa oldin|10 daqiqa oldin|15 daqiqa oldin|30 daqiqa oldin|Eslatma kerak emas|Oʻchirish|Bekor qilish|Saqlash|Yangi vazifa|Vazifani tahrirlash|Nomini kiriting.|Tugash vaqti shu kun ichida boshlanishdan keyin boʻlishi kerak.|Kamida bitta kunni tanlang.|Hozir: {0}, {1} gacha|Keyingisi: {0}, soat {1} da|Bugun boshqa ishlar yoʻq|Bu kunga hech narsa rejalashtirilmagan. Qoʻshish uchun «+» tugmasini bosing.|{0} daqiqadan keyin: {1} ({2})|Hozir: {0}|Sozlamalar|Til|Mavzu|Avto|Yorugʻ|Qorongʻi|Tayyor`},
+en:{dn:'Mon,Tue,Wed,Thu,Fri,Sat,Sun',dt:'Wake up & exercise|Work|Lunch|Sports',n:'English',s:`Clock schedule|Allow notifications|Add task|Clock face with schedule|Title|E.g., workout|Start|End|Days|Color|Remind me|At start time|5 minutes before|10 minutes before|15 minutes before|30 minutes before|No reminder|Delete|Cancel|Save|New task|Edit task|Enter a title.|The end must be later than the start within the same day.|Choose at least one day.|Now: {0}, until {1}|Next: {0} at {1}|Nothing else planned for today|Nothing planned for this day. Tap “+” to add a task.|In {0} min: {1} ({2})|Now: {0}|Settings|Language|Theme|Auto|Light|Dark|Done`},
+kk:{dn:'Дс,Сс,Ср,Бс,Жм,Сб,Жс',dt:'Тұру және жаттығу|Жұмыс|Түскі ас|Спорт',n:'Қазақша',s:`Сағат кестесі|Хабарландыруларға рұқсат беру|Тапсырма қосу|Кестесі бар циферблат|Атауы|Мысалы, жаттығу|Басталуы|Аяқталуы|Күндер|Түс|Еске салу|Басталған сәтте|5 минут бұрын|10 минут бұрын|15 минут бұрын|30 минут бұрын|Еске салмау|Жою|Бас тарту|Сақтау|Жаңа тапсырма|Тапсырманы өзгерту|Атауын енгізіңіз.|Аяқталу уақыты сол күн ішінде басталудан кейін болуы керек.|Кемінде бір күнді таңдаңыз.|Қазір: {0}, {1} дейін|Келесі: {0}, {1}|Бүгінге басқа іс жоқ|Бұл күнге ештеңе жоспарланбаған. Қосу үшін «+» түймесін басыңыз.|{0} минуттан кейін: {1} ({2})|Қазір: {0}|Параметрлер|Тіл|Тақырып|Авто|Жарық|Қараңғы|Дайын`},
+tr:{dn:'Pzt,Sal,Çar,Per,Cum,Cmt,Paz',dt:'Uyanış ve egzersiz|İş|Öğle yemeği|Spor',n:'Türkçe',s:`Saat Programı|Bildirimlere izin ver|Görev ekle|Programlı saat kadranı|Başlık|Örn. antrenman|Başlangıç|Bitiş|Günler|Renk|Hatırlat|Başlangıçta|5 dakika önce|10 dakika önce|15 dakika önce|30 dakika önce|Hatırlatma yok|Sil|İptal|Kaydet|Yeni görev|Görevi düzenle|Bir başlık girin.|Bitiş, aynı gün içinde başlangıçtan sonra olmalı.|En az bir gün seçin.|Şimdi: {0}, {1} saatine kadar|Sonraki: {0}, {1}|Bugün başka plan yok|Bu gün için plan yok. Eklemek için «+» düğmesine dokunun.|{0} dk sonra: {1} ({2})|Şimdi: {0}|Ayarlar|Dil|Tema|Otomatik|Açık|Koyu|Tamam`}
+};
+let LANG='ru';
+const T=k=>L[LANG].d[k];
+const DT={a1:0,a2:1,a3:2,a4:3};
+const ttl=e=>(e.id in DT&&!e.ed)?L[LANG].dt.split('|')[DT[e.id]]:e.title;
+function pickLang(){try{const s=localStorage.getItem('clock-lang');if(L[s])return s}catch(e){}const b=(navigator.language||'ru').slice(0,2);return L[b]?b:'ru'}
+function setTheme(v){const r=document.documentElement;v==='auto'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',v);try{localStorage.setItem('clock-theme',v)}catch(e){}$('#s-theme').value=v}
+function setLang(c){
+ LANG=c;try{localStorage.setItem('clock-lang',c)}catch(e){}
+ document.documentElement.lang=c;
+ DN=L[c].dn.split(',');
+ const S=(q,k,a)=>{const e=document.querySelector(q);if(!e)return;a?e.setAttribute(a,T(k)):e.textContent=T(k)};
+ S('#h1','title');S('#notif','notif');S('#add','addA','aria-label');S('#dial','dialA','aria-label');
+ S('label[for=f-title]','name');S('#f-title','ph','placeholder');S('label[for=f-start]','start');S('label[for=f-end]','end');S('label[for=f-rem]','remind');
+ $('#f-days').previousElementSibling.textContent=T('days');$('#f-colors').previousElementSibling.textContent=T('color');
+ document.querySelectorAll('#f-rem option').forEach((o,i)=>o.textContent=T(['r0','r5','r10','r15','r30','rn'][i]));
+ S('#f-del','del');S('#f-cancel','cancel');S('#f-save','save');S('#gear','set','aria-label');
+ S('#s-title','set');S('#s-lang-l','lang');S('#s-theme-l','theme');S('#s-done','done');
+ ['tAuto','tLight','tDark'].forEach((k,i)=>$('#s-theme').options[i].textContent=T(k));
+ $('#s-lang').value=c;
+ renderAll();
+}
+const COL=['#e5534b','#e08a2c','#d4a90f','#3fa66b','#2f8fd8','#8a63d2','#d0568f'];
+const ALL=[0,1,2,3,4,5,6];
+const DEMO=[
+ {id:'a1',title:'Подъём и зарядка',start:420,end:450,color:COL[1],days:ALL,rem:0},
+ {id:'a2',title:'Работа',start:540,end:780,color:COL[4],days:[0,1,2,3,4],rem:10},
+ {id:'a3',title:'Обед',start:780,end:840,color:COL[3],days:ALL,rem:5},
+ {id:'a4',title:'Спорт',start:1080,end:1140,color:COL[0],days:[0,2,4],rem:15}
+];
+function load(){try{const v=JSON.parse(localStorage.getItem('clock-events'));return Array.isArray(v)?v:DEMO}catch(e){return DEMO}}
+function save(){try{localStorage.setItem('clock-events',JSON.stringify(events))}catch(e){}}
+let events=load(),selDay,half,editId=null,form={color:COL[4],days:[]};
+const now=()=>{const d=new Date();return{d,day:(d.getDay()+6)%7,min:d.getHours()*60+d.getMinutes()}};
+selDay=now().day;half=now().min>=720?1:0;
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const pm=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
+const P=(r,a)=>{const t=a*Math.PI/180;return[(150+r*Math.sin(t)).toFixed(2),(150-r*Math.cos(t)).toFixed(2)]};
+
+function drawDial(){
+ let s='<circle cx="150" cy="150" r="146" fill="var(--frame)"/><circle cx="150" cy="150" r="136" fill="var(--face)"/>';
+ s+='<circle cx="150" cy="150" r="104" fill="none" stroke="#0001" stroke-width="1"/>';
+ const base=half*720;
+ events.filter(e=>e.days.includes(selDay)).forEach(e=>{
+  const a=Math.max(e.start,base),b=Math.min(e.end,base+720);
+  if(b<=a)return;
+  const a0=(a-base)/2,a1=Math.min((b-base)/2,359.9),lg=a1-a0>180?1:0;
+  const[o0x,o0y]=P(131,a0),[o1x,o1y]=P(131,a1),[i1x,i1y]=P(108,a1),[i0x,i0y]=P(108,a0);
+  s+=`<path data-id="${e.id}" d="M${o0x} ${o0y}A131 131 0 ${lg} 1 ${o1x} ${o1y}L${i1x} ${i1y}A108 108 0 ${lg} 0 ${i0x} ${i0y}Z" fill="${e.color}" stroke="var(--face)" stroke-width="1.5" style="cursor:pointer"/>`;
+ });
+ for(let i=0;i<60;i++){const big=i%5==0,[x1,y1]=P(big?100:103,i*6),[x2,y2]=P(106,i*6);s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--tick)" stroke-width="${big?2:.8}" opacity="${big?.9:.5}"/>`}
+ for(let h=1;h<=12;h++){const[x,y]=P(84,h*30);s+=`<text x="${x}" y="${(+y+7).toFixed(1)}" text-anchor="middle" font-size="22" font-family="Georgia,'Times New Roman',serif" fill="var(--tick)">${h}</text>`}
+ s+='<g id="hh"><line x1="150" y1="158" x2="150" y2="105" stroke="var(--hand)" stroke-width="6" stroke-linecap="round"/></g>';
+ s+='<g id="mh"><line x1="150" y1="162" x2="150" y2="68" stroke="var(--hand)" stroke-width="3.5" stroke-linecap="round"/></g>';
+ s+='<g id="sh"><line x1="150" y1="168" x2="150" y2="62" stroke="var(--sec)" stroke-width="1.5"/></g><circle cx="150" cy="150" r="5" fill="var(--sec)"/>';
+ $('#dial').innerHTML=s;tickHands();
+}
+function tickHands(){
+ const d=new Date(),m=d.getMinutes(),h=d.getHours()%12,sc=d.getSeconds();
+ const rot=(id,a)=>{const e=$('#'+id);if(e)e.setAttribute('transform',`rotate(${a} 150 150)`)};
+ rot('hh',h*30+m*.5);rot('mh',m*6+sc*.1);rot('sh',sc*6);
+}
+function drawDays(){
+ const t=now().day;
+ $('#days').innerHTML=DN.map((n,i)=>`<button class="chip${i==selDay?' on':''}${i==t?' today':''}" data-d="${i}">${n}</button>`).join('');
+ $('#half').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.h===half));
+}
+function drawList(){
+ const l=events.filter(e=>e.days.includes(selDay)).sort((a,b)=>a.start-b.start);
+ $('#list').innerHTML=l.length?l.map(e=>`<button class="item" data-id="${e.id}"><span class="dot" style="background:${e.color}"></span><span class="n">${esc(ttl(e))}</span><span class="t">${hm(e.start)}–${hm(e.end)}${e.rem>=0?' 🔔':''}</span></button>`).join(''):'<div class="empty">'+T('empty')+'</div>';
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function status(){
+ const n=now(),l=events.filter(e=>e.days.includes(n.day)).sort((a,b)=>a.start-b.start);
+ const cur=l.find(e=>n.min>=e.start&&n.min<e.end),nx=l.find(e=>e.start>n.min);
+ const B=x=>'<b>'+esc(x)+'</b>';
+ $('#status').innerHTML=cur?T('now').replace('{0}',()=>B(ttl(cur))).replace('{1}',hm(cur.end)):nx?T('next').replace('{0}',()=>B(ttl(nx))).replace('{1}',hm(nx.start)):T('none');
+}
+function renderAll(){drawDays();drawDial();drawList();status();window.syncNative&&window.syncNative()}
+
+/* form */
+function openForm(id){
+ editId=id||null;const e=events.find(x=>x.id===id);
+ $('#sh-title').textContent=e?T('editE'):T('newE');
+ $('#f-title').value=e?ttl(e):'';
+ $('#f-start').value=e?hm(e.start):'09:00';$('#f-end').value=e?hm(e.end):'10:00';
+ $('#f-rem').value=e?e.rem:5;
+ form.color=e?e.color:COL[4];form.days=e?[...e.days]:[selDay];
+ $('#f-del').hidden=!e;$('#f-err').textContent='';drawForm();$('#sheet').classList.add('open');
+}
+function drawForm(){
+ $('#f-days').innerHTML=DN.map((n,i)=>`<button type="button" class="chip${form.days.includes(i)?' on':''}" data-d="${i}">${n}</button>`).join('');
+ $('#f-colors').innerHTML=COL.map(c=>`<button type="button" class="${c===form.color?'on':''}" data-c="${c}" style="background:${c}" aria-label="Цвет"></button>`).join('');
+}
+$('#f-days').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;form.days=form.days.includes(d)?form.days.filter(x=>x!==d):[...form.days,d];drawForm()};
+$('#f-colors').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;form.color=b.dataset.c;drawForm()};
+$('#f-cancel').onclick=()=>$('#sheet').classList.remove('open');
+$('#f-save').onclick=()=>{
+ const t=$('#f-title').value.trim(),s=pm($('#f-start').value||'x:0'),e=pm($('#f-end').value||'x:0');
+ if(!t)return $('#f-err').textContent=T('errT');
+ if(isNaN(s)||isNaN(e)||e<=s)return $('#f-err').textContent=T('errTime');
+ if(!form.days.length)return $('#f-err').textContent=T('errD');
+ const old=events.find(x=>x.id===editId);const o={ed:old?((old.ed||t!==ttl(old))?1:0):0,id:editId||'e'+Date.now(),title:t,start:s,end:e,color:form.color,days:[...form.days].sort(),rem:+$('#f-rem').value};
+ events=editId?events.map(x=>x.id===editId?o:x):[...events,o];
+ save();$('#sheet').classList.remove('open');renderAll();
+};
+$('#f-del').onclick=()=>{events=events.filter(x=>x.id!==editId);save();$('#sheet').classList.remove('open');renderAll()};
+$('#add').onclick=()=>openForm();
+$('#list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openForm(b.dataset.id)};
+$('#dial').onclick=e=>{const p=e.target.closest('[data-id]');if(p)openForm(p.dataset.id)};
+$('#days').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=+b.dataset.d;renderAll()};
+$('#half').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;half=+b.dataset.h;renderAll()};
+
+/* reminders (work while the page is open) */
+let actx;const fired=new Set();
+document.addEventListener('click',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}},{once:true});
+function beep(){try{if(!actx)return;[0,.25,.5].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.15)})}catch(e){}}
+function alertMsg(text){
+ const b=$('#banner');b.textContent=text;b.style.display='block';b.onclick=()=>b.style.display='none';
+ beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+ try{if('Notification' in window&&Notification.permission==='granted')new Notification(text)}catch(e){}
+}
+function checkReminders(){
+ const n=now(),key=n.d.toDateString();
+ events.filter(e=>e.rem>=0&&e.days.includes(n.day)).forEach(e=>{
+  if(e.start-e.rem!==n.min)return;
+  const k=e.id+key+n.min;if(fired.has(k))return;fired.add(k);
+  alertMsg(e.rem?T('remIn').replace('{0}',e.rem).replace('{1}',()=>ttl(e)).replace('{2}',hm(e.start)):T('remNow').replace('{0}',()=>ttl(e)));
+ });
+}
+try{if('Notification' in window&&Notification.permission==='default'){$('#notif').hidden=false;$('#notif').onclick=()=>{try{Notification.requestPermission().then(()=>{$('#notif').hidden=true})}catch(e){}}}}catch(e){}
+
+for(const k in L)L[k].d=Object.fromEntries(L[k].s.split('|').map((v,i)=>[KEYS[i],v]));
+$('#s-lang').innerHTML=Object.keys(L).map(k=>`<option value="${k}">${L[k].n}</option>`).join('');
+$('#gear').onclick=()=>$('#s-sheet').classList.add('open');
+$('#s-done').onclick=()=>$('#s-sheet').classList.remove('open');
+$('#s-lang').onchange=e=>setLang(e.target.value);
+$('#s-theme').onchange=e=>setTheme(e.target.value);
+let th='auto';try{th=localStorage.getItem('clock-theme')||'auto'}catch(e){}
+setTheme(th);
+setLang(pickLang());
+setInterval(()=>{tickHands();checkReminders();if(new Date().getSeconds()===0)status()},1000);
+</script>
+<script src="native.js"></script>
+</body>
+</html>
